@@ -9,4 +9,4 @@ See `FOREVER-PORT.md` for what is done and what is not.
 
 ## Information
 
-**Created by Seviath** — X (art): <https://x.com/SnakeSeviath> · <https://x.com/SMadNa5>
+**Created by Seviath** — X (apps): <https://x.com/SnakeSeviath> · X (art): <https://x.com/SMadNa5>
