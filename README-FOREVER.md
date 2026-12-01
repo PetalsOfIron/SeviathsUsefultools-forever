@@ -6,3 +6,7 @@ Install: copy this folder to `World of Warcraft/_forever_/Interface/AddOns/Sevia
 `AddOns` (they are the load-on-demand data folders: items, drops, transmog and monsters of Classic).
 
 See `FOREVER-PORT.md` for what is done and what is not.
+
+## Information
+
+**Created by Seviath** — X (art): <https://x.com/SnakeSeviath> · <https://x.com/SMadNa5>
