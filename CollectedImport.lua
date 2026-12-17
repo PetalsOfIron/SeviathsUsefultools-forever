@@ -21,6 +21,30 @@ local function decode(s)
 end
 SeviathsDecode = decode
 
+-- the shipped player tables are stored scrambled (tools/bake_collected.py), so names cannot be read in the files: turned back here when they are loaded
+do
+    local plain = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    local code = "qWmZxKcVbNnAlSkDjFhGgHfJdLsPaOoIiUuYyTtRrEeQwXzCvBMp"
+    local back = {}
+    for i = 1, #plain do back[code:sub(i, i)] = plain:sub(i, i) end
+    -- accented Latin and Cyrillic: lead byte, first second byte, how many, turn
+    local pairs2 = { { 195, 128, 64, 29 }, { 208, 144, 48, 17 }, { 209, 128, 16, 5 } }
+    local maps = {}
+    for n, p in ipairs(pairs2) do
+        local lead, first, count, turn = p[1], p[2], p[3], p[4]
+        local m = {}
+        for i = 0, count - 1 do m[string.char(lead, first + (i + turn) % count)] = string.char(lead, first + i) end
+        maps[n] = { string.char(lead) .. "[" .. string.char(first) .. "-" .. string.char(first + count - 1) .. "]", m }
+    end
+    function SeviathsScrambled(D, Dp, s)
+        for _, m in ipairs(maps) do s = s:gsub(m[1], m[2]) end
+        s = s:gsub("[A-Za-z]", back)
+        local fn, err = loadfn("local D, Dp = ... " .. s)
+        if not fn then geterrorhandler()("SeviathsUsefulTools: shipped data: " .. tostring(err)) return end
+        fn(D, Dp)
+    end
+end
+
 -- the keys of a saved table and the shipped table behind it, WITHOUT reading (decoding) any record
 function SeviathsKeys(t)
     local keys = {}
@@ -128,7 +152,7 @@ local function mergeGuildDir(dst, realm, guilds)
 end
 
 -- the player tables are merged once per new version of the data: they live in their own load-on-demand folder, read only for that
-local LOD_TABLES = { "nameplateText", "inspected", "seenInfo", "rioCache", "guildDir", "playerIDs", "seenPlayers", "nameRealms", "nameRealm", "seenBuilds", "guildNotes", "itemIcon" }
+local LOD_TABLES = { "premade", "nameplateText", "inspected", "seenInfo", "rioCache", "guildDir", "playerIDs", "seenPlayers", "nameRealms", "nameRealm", "seenBuilds", "guildNotes", "itemIcon" }
 local lodMissing = false
 
 local jobs, ji = {}, 1
@@ -178,6 +202,10 @@ local function addJobs(smallAlso)
 end
 
 local function finish()
+    -- how many shipped player tables were read (kept in the saved data: shows that the scrambled files were turned back)
+    local got = 0
+    for _, key in ipairs(LOD_TABLES) do if C.data and C.data.SeviathsUsefulToolsDB and C.data.SeviathsUsefulToolsDB[key] then got = got + 1 end end
+    if got > 0 and type(_G.SeviathsUsefulToolsDB) == "table" then _G.SeviathsUsefulToolsDB.shippedRead = { date = C.date, tables = got } end
     -- the shipped player tables are merged: they are let go of (the saved data keeps what it needs)
     for _, tables in pairs(C.data or {}) do
         for _, key in ipairs(LOD_TABLES) do tables[key] = nil end

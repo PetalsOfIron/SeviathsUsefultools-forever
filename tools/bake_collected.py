@@ -27,7 +27,7 @@ RETAIL = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 LOD = os.path.join(RETAIL, "Interface", "AddOns", "SeviathsUsefulTools_Monsters")
 # the player tables (nameplates, inspects ...) are merged once per new version of the data: their own load-on-demand folder
 LOD2 = os.path.join(RETAIL, "Interface", "AddOns", "SeviathsUsefulTools_Players")
-PLAYER_KEYS = ["nameplateText", "inspected", "seenInfo", "rioCache", "guildDir", "playerIDs", "seenPlayers", "nameRealms", "nameRealm", "seenBuilds", "guildNotes", "itemIcon"]
+PLAYER_KEYS = ["premade", "nameplateText", "inspected", "seenInfo", "rioCache", "guildDir", "playerIDs", "seenPlayers", "nameRealms", "nameRealm", "seenBuilds", "guildNotes", "itemIcon"]
 
 # which saved tables are shipped: { saved global: [keys] }
 SHIP = {
@@ -81,12 +81,37 @@ def weight(s):
     return s.count(",") + 2
 
 
+# The player tables are shipped scrambled: names cannot be read or searched in the files. The game turns them back (CollectedImport.lua,
+# SeviathsScrambled). This hides them from reading, it is not a lock: the code that turns them back is public.
+_PLAIN = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+_CODE = b"qWmZxKcVbNnAlSkDjFhGgHfJdLsPaOoIiUuYyTtRrEeQwXzCvBMp"
+_PAIRS = ((0xC3, 0x80, 64, 29), (0xD0, 0x90, 48, 17), (0xD1, 0x80, 16, 5))   # accented Latin and Cyrillic: lead byte, first, count, turn
+
+
+def scramble(data, back=False):
+    """bytes -> bytes; back=True turns a scrambled text into the plain one."""
+    table = bytes.maketrans(_CODE, _PLAIN) if back else bytes.maketrans(_PLAIN, _CODE)
+    out = bytearray(data.translate(table))
+    for lead, first, count, turn in _PAIRS:
+        i = out.find(lead)
+        while i >= 0 and i + 1 < len(out):
+            c = out[i + 1]
+            if first <= c < first + count:
+                out[i + 1] = first + (c - first + (-turn if back else turn)) % count
+            i = out.find(lead, i + 1)
+    return bytes(out)
+
+
 def read_old():
     """The tables of the files written last time: { db: { key: value } }."""
     out = {}
     import re
     for path in sorted(glob.glob(os.path.join(OUT, "*.lua"))) + sorted(glob.glob(os.path.join(LOD, "*.lua"))) + sorted(glob.glob(os.path.join(LOD2, "*.lua"))):
-        text = open(path, encoding="utf-8").read()
+        raw = open(path, "rb").read()
+        if b"SeviathsScrambled(" in raw:
+            a = raw.index(b"[==[") + 4
+            raw = scramble(raw[a:raw.rindex(b"]==]")], back=True)
+        text = raw.decode("utf-8").replace("\r\n", "\n")
         p = P(text)
         for m in re.finditer(r'^;?\(function\(\) (Dp|D)\("(\w+)","(\w+)",', text, re.M):
             v, _ = p.value(m.end())
@@ -173,7 +198,7 @@ def main():
     stamp = int(time.time())
     short = {"SeviathsUsefulToolsDB": "tools", "SeviathsCodexDB": "codex", "SeviathsDungeonsRaidsDB": "dungeonsraids"}
 
-    def emit(data_set, out_dir, keep_gold):
+    def emit(data_set, out_dir, keep_gold, hidden=False):
         lines = []
         for db, keys in data_set.items():
             for key, v in keys.items():
@@ -228,8 +253,14 @@ def main():
                     fh.write("  local cur = d[key]\n  if not cur then d[key] = t return end\n  for k, v in pairs(t) do cur[k] = v end\nend\n")
                     fh.write("local function D(db, key, t)\n  local d = C.data[db]\n  if not d then d = {}; C.data[db] = d end\n")
                     fh.write("  local cur = d[key]\n  if not cur then d[key] = t return end\n  for k, v in pairs(t) do cur[k] = v end\nend\n")
-                    for text in part:
-                        fh.write(text + "\n")
+                    if hidden:
+                        body = scramble(("\n".join(part) + "\n").encode("utf-8"))
+                        assert b"]==]" not in body
+                        fh.flush()
+                        fh.buffer.write(b"SeviathsScrambled(D, Dp, [==[\n" + body + b"]==])\n")
+                    else:
+                        for text in part:
+                            fh.write(text + "\n")
                 total += os.path.getsize(path)
                 n_files += 1
         return len(by_file), n_files, total
@@ -240,7 +271,7 @@ def main():
         if v is not None:
             lod2.setdefault("SeviathsUsefulToolsDB", {})[key] = v
     t1 = emit(data, OUT, True)
-    t3 = emit(lod2, LOD2, False)
+    t3 = emit(lod2, LOD2, False, hidden=True)
     t2 = emit(lod, LOD, False)
     # the toc of the load-on-demand folder: loaded by the main addon with C_AddOns.LoadAddOn when a monster or a gray item is looked at
     main_toc = open(os.path.join(HERE, "..", "SeviathsUsefulTools.toc"), encoding="utf-8").read().splitlines()
