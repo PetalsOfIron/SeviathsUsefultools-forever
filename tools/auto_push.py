@@ -68,7 +68,7 @@ while True:
         except Exception as e:
             print("zip copy failed", e, flush=True)
         git("add", "-A")
-        code, out = git("commit", "-qm", "Collected data after a reload or logout (automatic)\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>")
+        code, out = git("commit", "-qm", "Updated data")
         if code == 0:
             code, out = git("push")
             print(time.strftime("%H:%M:%S"), "pushed" if code == 0 else "push failed: " + out[-200:], flush=True)

@@ -97,7 +97,7 @@ def push_data():
     if code == 0:
         print("data repo: nothing new")
         return
-    msg = "Collected data update\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+    msg = "Updated data"
     print(run("git", "commit", "-q", "-m", msg, cwd=DATA_REPO)[1])
     print(run("git", "push", "origin", "main", cwd=DATA_REPO)[1] or "data repo: pushed")
 
@@ -148,7 +148,7 @@ def backup_repo():
     if code == 0:
         print("backup repo: nothing new")
         return
-    msg = "Backup" + chr(10) + chr(10) + "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+    msg = "Updated backup"
     run("git", "-c", "user.name=PetalsOfIron", "-c", "user.email=317365393+PetalsOfIron@users.noreply.github.com", "commit", "-q", "-m", msg, cwd=BACKUP_REPO)
     print(run("git", "push", "origin", "main", cwd=BACKUP_REPO)[1] or "backup repo: pushed")
     print("backup repo: saved game data " + ("included (repo is private)" if private else "NOT included (repo is public)"))
@@ -168,7 +168,7 @@ def push_addon():
     if code == 0:
         print("addon repo: nothing new")
         return
-    msg = "Auto update: collected data and addon files" + chr(10) + chr(10) + "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+    msg = "Updated data"
     print(run(*base, "-c", "user.name=PetalsOfIron", "-c", "user.email=317365393+PetalsOfIron@users.noreply.github.com",
               "commit", "-q", "-m", msg)[1])
     print(run(*base, "push", "origin", "main")[1] or "addon repo: pushed")
